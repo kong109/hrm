@@ -413,3 +413,34 @@ struct TapHoldEngineHoldTermTests {
         #expect(delegate.flushedEvents.flatMap { $0 }.map(\.keyCode) == [keyW])
     }
 }
+
+@Suite("TapHoldEngine Stuck Modifier Tests")
+struct TapHoldEngineStuckModifierTests {
+    let keyJ: UInt16 = 0x26  // right index, Shift
+    let keyU: UInt16 = 0x20  // not a mod-tap key
+
+    func event(_ keyCode: UInt16, down: Bool, flags: CGEventFlags = []) -> CGEvent {
+        let e = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: down)!
+        e.flags = flags
+        return e
+    }
+
+    @Test("Home row key typed with a real modifier held never leaves a modifier stuck",
+          arguments: [0, 150])
+    func realModifierThenOtherKey(holdTermMs: Int) {
+        var config = DefaultConfiguration.make()
+        config.requirePriorIdleMs = 0
+        config.holdTermMs = holdTermMs
+        let engine = TapHoldEngine(config: config)
+        let delegate = TestEngineDelegate()
+        engine.delegate = delegate
+
+        // Real Shift held: J↓ … U↓ U↑ J↑
+        _ = engine.handleKeyDown(keyCode: keyJ, event: event(keyJ, down: true, flags: .maskShift), timestamp: 1.0)
+        _ = engine.handleKeyDown(keyCode: keyU, event: event(keyU, down: true, flags: .maskShift), timestamp: 1.200)
+        _ = engine.handleKeyUp(keyCode: keyU, event: event(keyU, down: false, flags: .maskShift), timestamp: 1.250)
+        _ = engine.handleKeyUp(keyCode: keyJ, event: event(keyJ, down: false, flags: .maskShift), timestamp: 1.300)
+
+        #expect(delegate.holds.count == delegate.holdReleases.count)
+    }
+}
