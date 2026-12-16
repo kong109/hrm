@@ -369,3 +369,47 @@ struct TapHoldEngineTests {
         #expect(delegate.taps.isEmpty)
     }
 }
+
+@Suite("TapHoldEngine Hold Term Tests")
+struct TapHoldEngineHoldTermTests {
+    let keyK: UInt16 = 0x28  // right middle, Command
+    let keyW: UInt16 = 0x0D  // not a mod-tap key
+
+    func makeEngine(holdTermMs: Int) -> (TapHoldEngine, TestEngineDelegate) {
+        var config = DefaultConfiguration.make()
+        config.requirePriorIdleMs = 0
+        config.holdTermMs = holdTermMs
+        let engine = TapHoldEngine(config: config)
+        let delegate = TestEngineDelegate()
+        engine.delegate = delegate
+        return (engine, delegate)
+    }
+
+    func event(_ keyCode: UInt16, down: Bool) -> CGEvent {
+        CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: down)!
+    }
+
+    /// K↓ … W↓ K↑ W↑: the shortcut rolled, with K released before W.
+    func roll(_ engine: TapHoldEngine, wDownAt: Double) {
+        _ = engine.handleKeyDown(keyCode: keyK, event: event(keyK, down: true), timestamp: 1.0)
+        _ = engine.handleKeyDown(keyCode: keyW, event: event(keyW, down: true), timestamp: wDownAt)
+        _ = engine.handleKeyUp(keyCode: keyK, event: event(keyK, down: false), timestamp: wDownAt + 0.030)
+        _ = engine.handleKeyUp(keyCode: keyW, event: event(keyW, down: false), timestamp: wDownAt + 0.060)
+    }
+
+    @Test("Rolled shortcut after the hold term resolves Command and sends W inside it")
+    func rolledShortcut() {
+        let (engine, delegate) = makeEngine(holdTermMs: 150)
+        roll(engine, wDownAt: 1.200)
+        #expect(delegate.actionLog == [.hold("rightMiddle"), .holdRelease("rightMiddle")])
+        #expect(delegate.flushedEvents.flatMap { $0 }.map(\.keyCode) == [keyW])
+    }
+
+    @Test("Fast roll before the hold term still types both letters")
+    func fastRollTypes() {
+        let (engine, delegate) = makeEngine(holdTermMs: 150)
+        roll(engine, wDownAt: 1.080)
+        #expect(delegate.actionLog == [.tap("rightMiddle")])
+        #expect(delegate.flushedEvents.flatMap { $0 }.map(\.keyCode) == [keyW])
+    }
+}

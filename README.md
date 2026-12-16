@@ -85,6 +85,13 @@ If any key was pressed within this time window, the home row key **immediately t
 - **Default**: 150ms
 - **Range**: 0–999ms (0 disables)
 
+### Hold Term
+
+If a home row key has been held at least this long when you press a key that can trigger a hold, it becomes a modifier right away, even if you release it before the other key. This lets you roll through shortcuts like `K`→`W` for Cmd+W. Fast typing still types letters, because in normal typing a key is rarely held this long before the next one goes down.
+
+- **Default**: 150ms
+- **Range**: 0–999ms (0 disables, giving purely timeless behavior)
+
 ## Per-Key Overrides
 
 Each key binding can override the following global settings:

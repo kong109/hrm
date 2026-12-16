@@ -26,12 +26,14 @@ final class KeyStateMachine {
     private let requirePriorIdle: TimeInterval
     private let holdTriggerPositions: Set<KeyPosition>?
     private let holdTriggerOnRelease: Bool
+    private let holdTerm: TimeInterval
 
     init(binding: KeyBinding, config: Configuration) {
         self.binding = binding
         self.quickTapTerm = Double(config.effectiveQuickTapTerm(for: binding)) / 1000.0
         self.requirePriorIdle = Double(config.effectiveRequirePriorIdle(for: binding)) / 1000.0
         self.holdTriggerOnRelease = config.holdTriggerOnRelease
+        self.holdTerm = Double(config.holdTermMs) / 1000.0
         if config.effectiveBilateralFiltering(for: binding) {
             self.holdTriggerPositions = Set(KeyPosition.allCases.filter { $0.hand != binding.position.hand })
         } else {
@@ -45,13 +47,15 @@ final class KeyStateMachine {
         quickTapTerm: TimeInterval = 0,
         requirePriorIdle: TimeInterval = 0,
         holdTriggerPositions: Set<KeyPosition>? = nil,
-        holdTriggerOnRelease: Bool = false
+        holdTriggerOnRelease: Bool = false,
+        holdTerm: TimeInterval = 0
     ) {
         self.binding = binding
         self.quickTapTerm = quickTapTerm
         self.requirePriorIdle = requirePriorIdle
         self.holdTriggerPositions = holdTriggerPositions
         self.holdTriggerOnRelease = holdTriggerOnRelease
+        self.holdTerm = holdTerm
     }
 
     var isUndecided: Bool { state == .undecided }
@@ -123,6 +127,13 @@ final class KeyStateMachine {
             }
         }
 
+        // Hold term: held long enough before another key went down, so this
+        // is a deliberate modifier even if this key is released first (a roll).
+        if holdTerm > 0, timestamp - pressTimestamp >= holdTerm, isHoldTrigger(position) {
+            state = .hold
+            return .resolvedHold
+        }
+
         // Timeless: other key down stays undecided (waits for release)
         return .none
     }
@@ -148,6 +159,13 @@ final class KeyStateMachine {
     }
 
     // MARK: - Private
+
+    /// Keys with no home row position are never filtered, matching the
+    /// existing bilateral checks.
+    private func isHoldTrigger(_ position: KeyPosition?) -> Bool {
+        guard let positions = holdTriggerPositions, let position else { return true }
+        return positions.contains(position)
+    }
 
     private func resolveAsTap(at timestamp: TimeInterval) {
         lastTapTimestamp = timestamp

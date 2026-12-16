@@ -212,3 +212,61 @@ struct KeyStateMachineTests {
         #expect(a2 == .none)
     }
 }
+
+@Suite("KeyStateMachine Hold Term Tests")
+struct KeyStateMachineHoldTermTests {
+    static let rightMiddle = KeyBinding(
+        keyCode: 0x28, modifier: .command, enabled: true, position: .rightMiddle
+    )
+    static let leftHand = Set(KeyPosition.allCases.filter { $0.hand == .left })
+
+    func makeMachine(holdTerm: TimeInterval, holdTriggerOnRelease: Bool = true) -> KeyStateMachine {
+        KeyStateMachine(
+            binding: Self.rightMiddle,
+            holdTriggerPositions: Self.leftHand,
+            holdTriggerOnRelease: holdTriggerOnRelease,
+            holdTerm: holdTerm
+        )
+    }
+
+    @Test("Other key pressed after the hold term resolves hold on key down")
+    func pressAfterHoldTerm() {
+        let sm = makeMachine(holdTerm: 0.150)
+        _ = sm.onPress(at: 1.0)
+        let action = sm.onOtherKeyDown(keyCode: 0x0D, position: nil, at: 1.200)
+        #expect(action == .resolvedHold)
+        #expect(sm.state == .hold)
+    }
+
+    @Test("Other key pressed before the hold term stays undecided, and a roll is a tap")
+    func pressBeforeHoldTerm() {
+        let sm = makeMachine(holdTerm: 0.150)
+        _ = sm.onPress(at: 1.0)
+        #expect(sm.onOtherKeyDown(keyCode: 0x0E, position: nil, at: 1.100) == .none)
+        #expect(sm.state == .undecided)
+        #expect(sm.onRelease(at: 1.160) == .resolvedTap)
+    }
+
+    @Test("Hold term of zero keeps the timeless behavior")
+    func holdTermDisabled() {
+        let sm = makeMachine(holdTerm: 0)
+        _ = sm.onPress(at: 1.0)
+        #expect(sm.onOtherKeyDown(keyCode: 0x0D, position: nil, at: 5.0) == .none)
+        #expect(sm.onRelease(at: 5.1) == .resolvedTap)
+    }
+
+    @Test("Same-hand home row key after the hold term does not resolve hold")
+    func sameHandIgnored() {
+        let sm = makeMachine(holdTerm: 0.150)
+        _ = sm.onPress(at: 1.0)
+        #expect(sm.onOtherKeyDown(keyCode: 0x25, position: .rightRing, at: 1.300) == .none)
+        #expect(sm.state == .undecided)
+    }
+
+    @Test("Opposite-hand home row key after the hold term resolves hold")
+    func oppositeHandHomeRow() {
+        let sm = makeMachine(holdTerm: 0.150)
+        _ = sm.onPress(at: 1.0)
+        #expect(sm.onOtherKeyDown(keyCode: 0x00, position: .leftPinky, at: 1.300) == .resolvedHold)
+    }
+}
