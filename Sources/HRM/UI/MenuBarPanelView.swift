@@ -143,7 +143,6 @@ struct MenuBarPanelView: View {
             .disabled(!appState.configuration.bilateralFiltering)
             msStepper("Quick Tap Term", value: quickTapTermBinding)
             msStepper("Require Prior Idle", value: requirePriorIdleBinding)
-            msStepper("Hold Term", value: holdTermBinding)
         }
     }
 
@@ -244,16 +243,6 @@ struct MenuBarPanelView: View {
             get: { appState.configuration.requirePriorIdleMs },
             set: {
                 appState.configuration.requirePriorIdleMs = $0
-                appState.saveAndApply()
-            }
-        )
-    }
-
-    private var holdTermBinding: Binding<Int> {
-        Binding(
-            get: { appState.configuration.holdTermMs },
-            set: {
-                appState.configuration.holdTermMs = $0
                 appState.saveAndApply()
             }
         )

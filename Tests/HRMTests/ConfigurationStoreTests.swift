@@ -101,17 +101,3 @@ struct ConfigurationStoreTests {
         #expect(semi.modifier == .control)
     }
 }
-
-@Suite("Configuration Hold Term Decoding")
-struct ConfigurationHoldTermDecodingTests {
-    @Test("Config saved before the hold term existed still loads, with the default hold term")
-    func decodesLegacyConfig() throws {
-        let legacy = """
-        {"enabled":true,"quickTapTermMs":120,"requirePriorIdleMs":90,
-         "bilateralFiltering":true,"holdTriggerOnRelease":true,"keyBindings":[]}
-        """
-        let config = try JSONDecoder().decode(Configuration.self, from: Data(legacy.utf8))
-        #expect(config.quickTapTermMs == 120)
-        #expect(config.holdTermMs == DefaultConfiguration.make().holdTermMs)
-    }
-}

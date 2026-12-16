@@ -1,6 +1,4 @@
 enum DefaultConfiguration {
-    static let holdTermMs = 150
-
     static func make() -> Configuration {
         Configuration(
             enabled: true,
@@ -8,7 +6,6 @@ enum DefaultConfiguration {
             requirePriorIdleMs: 150,
             bilateralFiltering: true,
             holdTriggerOnRelease: true,
-            holdTermMs: holdTermMs,
             keyBindings: defaultKeyBindings
         )
     }
